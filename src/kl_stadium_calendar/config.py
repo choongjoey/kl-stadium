@@ -55,3 +55,19 @@ def load_sources(path: Path) -> list[SourceConfig]:
             )
         )
     return sources
+
+
+def load_blocklist(path: Path) -> tuple[str, ...]:
+    """URL substrings of known false-positive events. Missing file means no blocks."""
+    if not path.exists():
+        return ()
+    items = json.loads(path.read_text(encoding="utf-8"))
+    return tuple(item["match"] for item in items if item.get("match"))
+
+
+def load_small_event_filter(path: Path) -> tuple[frozenset[str], tuple[str, ...]]:
+    """Source ids and title keywords marking small community sessions to hide."""
+    if not path.exists():
+        return frozenset(), ()
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return frozenset(data.get("source_ids", [])), tuple(data.get("keywords", []))

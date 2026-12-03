@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 from traceback import format_exception_only
 
-from .config import load_sources
+from .config import load_blocklist, load_small_event_filter, load_sources
 from .dedupe import dedupe_events
 from .discover import discover_source
 from .extract import extract_events
@@ -20,6 +20,7 @@ def run_pipeline(
     output_dir: Path,
     now: datetime | None = None,
     manual_events_path: Path | None = None,
+    blocklist_path: Path | None = None,
 ) -> int:
     sources = load_sources(source_config)
     source_map = {source.id: source for source in sources}
@@ -75,6 +76,16 @@ def run_pipeline(
             )
 
     run_at = now or datetime.now(MALAYSIA_TZ)
-    events = dedupe_events(normalize_events(raw_events, source_map, run_at))
-    write_outputs(output_dir, events, source_reports, run_at)
+    dropped_small: list[str] = []
+    events = dedupe_events(
+        normalize_events(
+            raw_events,
+            source_map,
+            run_at,
+            blocked=load_blocklist(blocklist_path or Path("data/blocked_events.json")),
+            small_filter=load_small_event_filter(Path("data/small_event_keywords.json")),
+            dropped_small=dropped_small,
+        )
+    )
+    write_outputs(output_dir, events, source_reports, run_at, filtered_small=dropped_small)
     return 0 if events or any(report["status"] == "ok" for report in source_reports) else 1

@@ -1,0 +1,10 @@
+[
+  {
+    "match": "/event/50519/lgra-x-mitogels-sub-2.30-half-marathon-training-running-class",
+    "reason": "Half-marathon training class, not a stadium event"
+  },
+  {
+    "match": "/event/53188/walk-strong-after-work-with-coach-lucky",
+    "reason": "Fitness walk session; Ticket2U tags venue as TM Stadium Nasional"
+  }
+]

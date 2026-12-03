@@ -1,7 +1,9 @@
 import hashlib
 from datetime import date, datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from kl_stadium_calendar.config import load_blocklist
 from icalendar import Calendar
 
 from kl_stadium_calendar.dedupe import dedupe_events
@@ -197,9 +199,20 @@ def test_drops_known_non_stadium_ticket2u_event():
         [item],
         sources,
         now=datetime(2026, 1, 1, tzinfo=ZoneInfo("Asia/Kuala_Lumpur")),
+        blocked=load_blocklist(Path("data/blocked_events.json")),
     )
 
     assert events == []
+
+
+def test_blocklist_file_bans_walk_strong():
+    sources = {"ticket2u": SourceConfig("ticket2u", "Ticket2U", "https://example.test", priority=18)}
+    item = raw("Walk Strong After Work with Coach Lucky", "ticket2u")
+    item.url = "https://www.ticket2u.com.my/event/53188/walk-strong-after-work-with-coach-lucky"
+    now = datetime(2026, 1, 1, tzinfo=ZoneInfo("Asia/Kuala_Lumpur"))
+
+    assert normalize_events([item], sources, now=now) != []
+    assert normalize_events([item], sources, now=now, blocked=load_blocklist(Path("data/blocked_events.json"))) == []
 
 
 def test_merged_renamed_arena_event_uses_canonical_location(tmp_path):
@@ -334,3 +347,47 @@ def test_drops_end_before_start():
     )
 
     assert events[0].end is None
+
+
+def test_health_lists_failed_and_empty_sources(tmp_path):
+    reports = [
+        {"id": "a", "status": "ok", "raw_event_count": 3},
+        {"id": "b", "status": "ok", "raw_event_count": 0},
+        {"id": "c", "status": "error", "error": "boom"},
+    ]
+    write_outputs(tmp_path, [], reports, datetime(2026, 1, 1, tzinfo=MALAYSIA_TZ))
+    import json
+
+    health = json.loads((tmp_path / "health.json").read_text())
+    assert health["failed_sources"] == ["c"]
+    assert health["empty_sources"] == ["b"]
+
+
+def test_cleans_songkick_title_suffix_and_utm_params():
+    sources = {"official": SourceConfig("official", "Official", "https://example.test", priority=18)}
+    item = raw("Westlife @ Unifi Arena")
+    item.venue = "Unifi Arena"
+    item.url = "https://www.songkick.com/concerts/1-x?utm_medium=organic&utm_source=microformat"
+
+    [event] = normalize_events([item], sources, now=datetime(2026, 1, 1, tzinfo=MALAYSIA_TZ))
+
+    assert event.title == "Westlife"
+    assert event.url == "https://www.songkick.com/concerts/1-x"
+
+
+def test_small_event_keywords_only_apply_to_scoped_sources():
+    sources = {
+        "ticket2u-sports": SourceConfig("ticket2u-sports", "T2U", "https://example.test", priority=18),
+        "songkick": SourceConfig("songkick", "SK", "https://example.test", priority=18),
+    }
+    now = datetime(2026, 1, 1, tzinfo=MALAYSIA_TZ)
+    small = (frozenset({"ticket2u-sports"}), ("walk", "class"))
+    walk = raw("Walk Strong After Work with Coach Lucky", "ticket2u-sports")
+    classic = raw("Asia Classic Football Final", "ticket2u-sports")
+    other = raw("Moon Walk Live", "songkick")
+    dropped: list[str] = []
+
+    events = normalize_events([walk, classic, other], sources, now=now, small_filter=small, dropped_small=dropped)
+
+    assert sorted(e.title for e in events) == ["Asia Classic Football Final", "Moon Walk Live"]
+    assert dropped == ["2026-09-27 Walk Strong After Work with Coach Lucky"]

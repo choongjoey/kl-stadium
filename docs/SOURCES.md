@@ -154,7 +154,7 @@ Status: generic legacy search skipped; public eventlisting API enabled.
 
 Reason: this is generic enough to discover Ticket2U-listed Unifi Arena, Axiata Arena, National Hockey Stadium, and Bukit Jalil stadium events without adding a source per artist. It also covers Malay, Indonesian, Indian, Chinese, K-pop, and sports listings when Ticket2U carries them.
 
-Known non-stadium false positives are excluded by exact event URL in normalization, such as the LGRA x MITOGELS half-marathon training class.
+Known non-stadium false positives are excluded by event URL substring via `data/blocked_events.json` (each entry has a `match` and a `reason`), such as the LGRA x MITOGELS half-marathon training class and the Walk Strong After Work with Coach Lucky fitness session. Add new bans there; no code change needed.
 
 The old `/events?...` search URL still returns a 404 shell, and the homepage can return Cloudflare 403 to normal public HTTP clients. Do not bypass this. Use the public eventlisting endpoint or search-indexed public event detail pages only.
 

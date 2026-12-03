@@ -14,6 +14,7 @@ def write_outputs(
     events: list[Event],
     source_reports: list[dict[str, object]],
     now: datetime | None = None,
+    filtered_small: list[str] | None = None,
 ) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     run_at = now or datetime.now(UTC)
@@ -32,6 +33,13 @@ def write_outputs(
                 "event_count": len(events),
                 "source_count": len(source_reports),
                 "failed_source_count": sum(1 for report in source_reports if report["status"] == "error"),
+                "filtered_small_events": filtered_small or [],
+                "failed_sources": [r["id"] for r in source_reports if r["status"] == "error"],
+                "empty_sources": [
+                    r["id"]
+                    for r in source_reports
+                    if r["status"] == "ok" and r.get("raw_event_count") == 0
+                ],
             },
             indent=2,
         ),
@@ -131,4 +139,5 @@ def _event_dict(event: Event) -> dict[str, object]:
         "status": event.status,
         "confidence": event.confidence,
         "sources": event.sources,
+        "source_count": len({source.get("id") for source in event.sources}),
     }

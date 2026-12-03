@@ -28,5 +28,16 @@ def main(argv: list[str] | None = None) -> int:
         default=Path("data/manual_events.json"),
         help="Path to confirmed seed events JSON.",
     )
+    parser.add_argument(
+        "--blocklist",
+        type=Path,
+        default=Path("data/blocked_events.json"),
+        help="Path to blocked false-positive events JSON.",
+    )
     args = parser.parse_args(argv)
-    return run_pipeline(args.source_config, args.output, manual_events_path=args.manual_events)
+    return run_pipeline(
+        args.source_config,
+        args.output,
+        manual_events_path=args.manual_events,
+        blocklist_path=args.blocklist,
+    )

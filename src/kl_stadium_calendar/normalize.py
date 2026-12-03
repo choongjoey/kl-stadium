@@ -3,16 +3,13 @@ from __future__ import annotations
 import hashlib
 import re
 from datetime import datetime
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
 from .config import DEFAULT_VENUE_ALIASES, VENUE_ALIAS_GROUPS
 from .models import Event, RawEvent, SourceConfig
 
 MALAYSIA_TZ = ZoneInfo("Asia/Kuala_Lumpur")
-
-EXCLUDED_EVENT_URL_PARTS = (
-    "/event/50519/lgra-x-mitogels-sub-2.30-half-marathon-training-running-class",
-)
 
 STABLE_ID_VENUE_NAMES = {
     "Unifi Arena": "Axiata Arena",
@@ -23,11 +20,14 @@ def normalize_events(
     raw_events: list[RawEvent],
     sources: dict[str, SourceConfig],
     now: datetime | None = None,
+    blocked: tuple[str, ...] = (),
+    small_filter: tuple[frozenset[str], tuple[str, ...]] = (frozenset(), ()),
+    dropped_small: list[str] | None = None,
 ) -> list[Event]:
     cutoff = now or datetime.now(MALAYSIA_TZ)
     normalized: list[Event] = []
     for raw in raw_events:
-        if _excluded_event(raw):
+        if _excluded_event(raw, blocked):
             continue
         if raw.start is None:
             continue
@@ -41,16 +41,20 @@ def normalize_events(
         venue = _resolve_venue(raw.venue, source.venue_aliases)
         if venue is None:
             continue
+        if _is_small_event(raw, small_filter):
+            if dropped_small is not None:
+                dropped_small.append(f"{start.date().isoformat()} {raw.title}")
+            continue
         event_id = _stable_id(raw.title, start, _stable_id_venue(venue))
         normalized.append(
             Event(
                 id=event_id,
-                title=raw.title,
+                title=_clean_title(raw.title),
                 start=start,
                 end=end,
                 venue=venue,
                 address=raw.address,
-                url=raw.url or raw.source_url,
+                url=_clean_url(raw.url or raw.source_url),
                 category=raw.category,
                 description=raw.description,
                 status=raw.status,
@@ -68,20 +72,48 @@ def normalize_events(
     return normalized
 
 
+def _clean_title(title: str) -> str:
+    """Drop a trailing '@ <known venue>' suffix, e.g. Songkick's 'Artist @ Unifi Arena'."""
+    head, sep, tail = title.rpartition(" @ ")
+    if sep and head and any(
+        _norm(alias) in _norm(tail)
+        for aliases in VENUE_ALIAS_GROUPS.values()
+        for alias in aliases
+    ):
+        return head.strip()
+    return title
+
+
+def _clean_url(url: str | None) -> str | None:
+    if not url or "utm_" not in url:
+        return url
+    parts = urlsplit(url)
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if not k.startswith("utm_")]
+    return urlunsplit(parts._replace(query=urlencode(query)))
+
+
 def _localize(value: datetime) -> datetime:
     if value.tzinfo is None:
         return value.replace(tzinfo=MALAYSIA_TZ)
     return value.astimezone(MALAYSIA_TZ)
 
 
-def _excluded_event(raw: RawEvent) -> bool:
+def _excluded_event(raw: RawEvent, blocked: tuple[str, ...]) -> bool:
     urls = (raw.url, raw.source_url)
     return any(
-        blocked in url
+        part in url
         for url in urls
         if url
-        for blocked in EXCLUDED_EVENT_URL_PARTS
+        for part in blocked
     )
+
+
+def _is_small_event(raw: RawEvent, small_filter: tuple[frozenset[str], tuple[str, ...]]) -> bool:
+    source_ids, keywords = small_filter
+    if raw.source_id not in source_ids or not keywords:
+        return False
+    pattern = r"\b(?:" + "|".join(re.escape(word) for word in keywords) + r")\b"
+    return re.search(pattern, raw.title, re.IGNORECASE) is not None
 
 
 def _resolve_venue(venue: str | None, source_aliases: tuple[str, ...]) -> str | None:
