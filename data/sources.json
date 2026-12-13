@@ -16,8 +16,10 @@
   {
     "id": "live-nation-malaysia",
     "name": "Live Nation Malaysia",
-    "url": "https://www.livenation.my/event/allevents",
-    "priority": 10
+    "url": "https://www.livenation.my/__api/search/events",
+    "priority": 10,
+    "allowed_methods": ["api_json"],
+    "note": "Public JSON endpoint the livenation.my What's On page calls (searchEventsEndpoint). Since the Dec 2026 site migration the HTML pages are client-rendered with no Event JSON-LD. Multi-night runs are split per night."
   },
   {
     "id": "live-nation-post-malone-2026",
@@ -30,6 +32,8 @@
   },
   {
     "id": "live-nation-axiata-arena",
+    "enabled": false,
+    "note": "Venue page is client-rendered since the Dec 2026 Live Nation site migration and yields 0 events; covered by the live-nation-malaysia search API.",
     "name": "Live Nation Unifi Arena",
     "url": "https://www.livenation.my/axiata-arena-tickets-vdp1009607",
     "priority": 10,

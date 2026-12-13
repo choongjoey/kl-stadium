@@ -76,15 +76,20 @@ Reason: Expolah event detail pages are readable and expose Event JSON-LD. They a
 
 Status: enabled.
 
-Use `https://www.livenation.my/event/allevents`.
+Use `https://www.livenation.my/__api/search/events` (`api_json`).
 
-Reason: `/show` returns 404. The current public all-events route is linked from the Live Nation homepage. It does not currently expose simple JSON-LD for every event, so it may report zero raw events until a dedicated parser is added.
+Reason: the site is a client-rendered Next.js app. `/event/allevents` and venue pages carry no Event JSON-LD and no event rows in the server HTML, so they returned zero raw events, which is how BTS (TM Stadium Nasional, 12-13 Dec 2026) was missed. The What's On page loads its listing from this public JSON endpoint (advertised as `searchEventsEndpoint` in the page config). Quirks handled by `_extract_livenation_search_api`:
+
+- A multi-night run is one record (`eventDateUtc`..`eventDateToUtc`); it is split into one event per night at the same show time.
+- A 23:59 local start with empty `showTime` means time TBA; it becomes a date-only event, and dedupe adopts the real time from another source (e.g. Songkick) when one matches.
+
+If raw_event_count drops to 0 again, check the endpoint name in the page's `endpoints` config first.
 
 `live-nation-post-malone-2026` is a targeted public HTML scrape of the official event detail page. It is restricted to HTML because the page's JSON-LD is not the event payload used by the extractor.
 
 ### Live Nation Unifi Arena
 
-Status: enabled.
+Status: disabled. Client-rendered since the Dec 2026 site migration (0 events); covered by the Live Nation Malaysia search API.
 
 Use `https://www.livenation.my/axiata-arena-tickets-vdp1009607`.
 

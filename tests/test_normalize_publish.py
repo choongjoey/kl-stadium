@@ -391,3 +391,26 @@ def test_small_event_keywords_only_apply_to_scoped_sources():
 
     assert sorted(e.title for e in events) == ["Asia Classic Football Final", "Moon Walk Live"]
     assert dropped == ["2026-09-27 Walk Strong After Work with Coach Lucky"]
+
+
+def test_dedupe_takes_real_time_over_date_only_placeholder():
+    from datetime import timedelta
+
+    sources = {
+        "ln": SourceConfig("ln", "Live Nation", "https://ln.test", priority=10),
+        "sk": SourceConfig("sk", "Songkick", "https://sk.test", priority=40),
+    }
+    tba = datetime(2027, 1, 14, tzinfo=MALAYSIA_TZ)
+    raw = [
+        RawEvent("Westlife 25: The Anniversary World Tour", "ln", "Live Nation", "https://ln.test",
+                 SourceMethod.API_JSON, start=tba, end=tba + timedelta(days=1), venue="Unifi Arena"),
+        RawEvent("Westlife @ Unifi Arena", "sk", "Songkick", "https://sk.test",
+                 SourceMethod.JSON_LD, start=datetime(2027, 1, 14, 19, 0), venue="Axiata Arena"),
+    ]
+
+    events = dedupe_events(normalize_events(raw, sources, datetime(2026, 12, 13, tzinfo=MALAYSIA_TZ)))
+
+    assert len(events) == 1
+    assert events[0].start == datetime(2027, 1, 14, 19, 0, tzinfo=MALAYSIA_TZ)
+    assert events[0].end is None
+    assert len(events[0].sources) == 2

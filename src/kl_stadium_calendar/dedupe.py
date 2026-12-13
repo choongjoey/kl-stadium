@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from datetime import timedelta
 
 from .models import Event
 from .normalize import dedupe_key
@@ -16,6 +17,8 @@ def dedupe_events(events: list[Event]) -> list[Event]:
             merged[key] = event
             continue
         _append_sources(existing, event)
+        if _is_date_only(existing) and not _is_date_only(event):
+            existing.start, existing.end = event.start, event.end
         existing.confidence = max(existing.confidence, event.confidence)
         if not existing.url and event.url:
             existing.url = event.url
@@ -26,6 +29,15 @@ def dedupe_events(events: list[Event]) -> list[Event]:
         if existing.end is None and event.end is not None:
             existing.end = event.end
     return sorted(merged.values(), key=lambda item: (item.start, item.title))
+
+
+def _is_date_only(event: Event) -> bool:
+    """A placeholder for a known date with time TBA: midnight start spanning exactly one day."""
+    return (
+        event.end is not None
+        and event.end - event.start == timedelta(days=1)
+        and (event.start.hour, event.start.minute) == (0, 0)
+    )
 
 
 def _append_sources(existing: Event, event: Event) -> None:

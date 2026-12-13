@@ -3,11 +3,12 @@ from __future__ import annotations
 import json
 import re
 from html import unescape
-from datetime import datetime
+from datetime import datetime, time, timedelta
 from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import urljoin
 from xml.etree import ElementTree
+from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup, Tag
 from dateutil.parser import parse as parse_datetime
@@ -83,6 +84,10 @@ def _extract_feed(discovered: DiscoveredSource) -> list[RawEvent]:
 
 def _extract_api_json(discovered: DiscoveredSource) -> list[RawEvent]:
     payload = json.loads(discovered.fetched.text)
+    if isinstance(payload, dict) and isinstance(payload.get("documents"), list) and (
+        "livenation." in discovered.url
+    ):
+        return _extract_livenation_search_api(discovered, payload["documents"])
     candidates = _event_candidates(payload)
     return [
         _event_from_mapping(discovered, candidate)
@@ -153,6 +158,56 @@ def _extract_html(discovered: DiscoveredSource) -> list[RawEvent]:
     events = _extract_json_ld(json_ld_source)
     for event in events:
         event.method = SourceMethod.HTML
+    return events
+
+
+LIVENATION_MAX_RUN_DAYS = 7
+
+
+def _extract_livenation_search_api(
+    discovered: DiscoveredSource, documents: list[Any]
+) -> list[RawEvent]:
+    """Live Nation's public /__api/search/events listing.
+
+    A multi-night run is one record (eventDateUtc..eventDateToUtc); emit one event per night.
+    A 23:59 local start with no showTime is Live Nation's "time TBA" placeholder: emit a
+    date-only (all-day) event so a source with a real time can fill it in during dedupe.
+    """
+    events: list[RawEvent] = []
+    for doc in documents:
+        if not isinstance(doc, dict) or doc.get("isDeleted") or not doc.get("name"):
+            continue
+        first = _parse_first_date(_nested(doc, "eventDateUtc"))
+        if first is None:
+            continue
+        last = _parse_first_date(_nested(doc, "eventDateToUtc")) or first
+        try:
+            tz = ZoneInfo(_nested(doc, "ianaTimeZone") or "Asia/Kuala_Lumpur")
+        except (KeyError, ValueError):
+            tz = ZoneInfo("Asia/Kuala_Lumpur")
+        first, last = first.astimezone(tz), last.astimezone(tz)
+        time_tba = not _nested(doc, "showTime") and (first.hour, first.minute) == (23, 59)
+        days = (last.date() - first.date()).days
+        nights = [first.date() + timedelta(days=n) for n in range(days + 1)]
+        if days > LIVENATION_MAX_RUN_DAYS:
+            nights = [first.date()]
+
+        venue = doc.get("venue") if isinstance(doc.get("venue"), dict) else {}
+        genres = [g.get("name") for g in doc.get("genres") or [] if isinstance(g, dict)]
+        for night in nights:
+            event = _base_event(discovered, str(doc["name"]))
+            if time_tba:
+                event.start = datetime.combine(night, time(0, 0), tz)
+                event.end = event.start + timedelta(days=1)
+            else:
+                event.start = datetime.combine(night, first.timetz())
+            event.venue = _nested(venue, "name")
+            event.address = _nested(venue, "address")
+            event.url = urljoin("https://www.livenation.my/", _nested(doc, "url") or "")
+            event.category = ", ".join(g for g in genres if g) or "Concert"
+            event.description = f"{event.title} at {event.venue}" if event.venue else None
+            event.raw = doc
+            events.append(event)
     return events
 
 

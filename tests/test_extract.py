@@ -385,3 +385,43 @@ def test_extracts_ticket2u_event_detail_page():
     assert events[0].start.hour == 20
     assert events[0].start.minute == 30
     assert events[0].venue == "Axiata Arena Bukit Jalil"
+
+
+def test_extracts_live_nation_search_api_and_splits_multi_night_runs():
+    payload = """
+    {"total": 2, "documents": [
+      {"name": "BTS WORLD TOUR 'ARIRANG' IN KUALA LUMPUR",
+       "url": "/event/bts-world-tour-arirang-in-kuala-lumpur-kuala-lumpur-tickets-edp1675786",
+       "eventDateUtc": "2026-12-12T11:30:00Z", "eventDateToUtc": "2026-12-13T11:30:00Z",
+       "showTime": "19:30", "ianaTimeZone": "Asia/Singapore", "isDeleted": false,
+       "genres": [{"key": "pop", "name": "Pop"}],
+       "venue": {"name": "TM Stadium Nasional", "address": "National Stadium Bukit Jalil, Jalan Barat"}},
+      {"name": "Westlife 25: The Anniversary World Tour", "url": "/event/westlife-edp1",
+       "eventDateUtc": "2027-01-13T15:59:00Z", "eventDateToUtc": "2027-01-13T15:59:00Z",
+       "showTime": "", "ianaTimeZone": "Asia/Singapore",
+       "venue": {"name": "Unifi Arena"}}
+    ]}
+    """
+
+    events = extract_events(
+        discovered(
+            SourceMethod.API_JSON,
+            payload,
+            "application/json",
+            url="https://www.livenation.my/__api/search/events",
+        )
+    )
+
+    assert [(e.start.isoformat(), e.end) for e in events[:2]] == [
+        ("2026-12-12T19:30:00+08:00", None),
+        ("2026-12-13T19:30:00+08:00", None),
+    ]
+    assert events[0].venue == "TM Stadium Nasional"
+    assert events[0].url == (
+        "https://www.livenation.my/event/"
+        "bts-world-tour-arirang-in-kuala-lumpur-kuala-lumpur-tickets-edp1675786"
+    )
+    assert events[0].category == "Pop"
+    westlife = events[2]
+    assert westlife.start.isoformat() == "2027-01-13T00:00:00+08:00"
+    assert (westlife.end - westlife.start).days == 1
