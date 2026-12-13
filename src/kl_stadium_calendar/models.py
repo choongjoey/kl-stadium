@@ -28,6 +28,7 @@ class SourceConfig:
     note: str | None = None
     request_json: dict[str, Any] | None = None
     request_pages: int = 1
+    min_events: int = 0
 
 
 @dataclass(frozen=True)

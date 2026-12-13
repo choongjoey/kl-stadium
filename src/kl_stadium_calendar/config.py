@@ -52,6 +52,7 @@ def load_sources(path: Path) -> list[SourceConfig]:
                 note=item.get("note"),
                 request_json=item.get("request_json"),
                 request_pages=int(item.get("request_pages", 1)),
+                min_events=int(item.get("min_events", 0)),
             )
         )
     return sources

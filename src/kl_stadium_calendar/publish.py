@@ -15,6 +15,7 @@ def write_outputs(
     source_reports: list[dict[str, object]],
     now: datetime | None = None,
     filtered_small: list[str] | None = None,
+    alerts: list[str] | None = None,
 ) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     run_at = now or datetime.now(UTC)
@@ -30,6 +31,8 @@ def write_outputs(
         json.dumps(
             {
                 "generated_at": run_at.isoformat(),
+                "healthy": not alerts,
+                "alerts": alerts or [],
                 "event_count": len(events),
                 "source_count": len(source_reports),
                 "failed_source_count": sum(1 for report in source_reports if report["status"] == "error"),

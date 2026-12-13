@@ -18,6 +18,7 @@
     "name": "Live Nation Malaysia",
     "url": "https://www.livenation.my/__api/search/events",
     "priority": 10,
+    "min_events": 1,
     "allowed_methods": ["api_json"],
     "note": "Public JSON endpoint the livenation.my What's On page calls (searchEventsEndpoint). Since the Dec 2026 site migration the HTML pages are client-rendered with no Event JSON-LD. Multi-night runs are split per night."
   },
@@ -59,6 +60,7 @@
     "name": "Ticket2U Concert Listings",
     "url": "https://www.ticket2u.com.my/api/api2.ashx",
     "priority": 18,
+    "min_events": 1,
     "allowed_methods": ["api_json"],
     "request_json": {
       "method": "eventlisting",
@@ -78,6 +80,7 @@
     "name": "Ticket2U Sports Listings",
     "url": "https://www.ticket2u.com.my/api/api2.ashx",
     "priority": 35,
+    "min_events": 1,
     "allowed_methods": ["api_json"],
     "request_json": {
       "method": "eventlisting",
@@ -96,6 +99,7 @@
     "name": "iLasso Tickets Events",
     "url": "https://www.ilassotickets.com/Default",
     "priority": 22,
+    "min_events": 1,
     "allowed_methods": ["html"]
   },
   {
@@ -155,13 +159,15 @@
     "id": "songkick-venue",
     "name": "Songkick Bukit Jalil Venue",
     "url": "https://www.songkick.com/venues/94862-tm-national-stadium",
-    "priority": 70
+    "priority": 70,
+    "min_events": 1
   },
   {
     "id": "songkick-axiata-arena",
     "name": "Songkick Unifi Arena Venue",
     "url": "https://tickets.songkick.com/venues/3632319-axiata-arena",
     "priority": 72,
+    "min_events": 1,
     "venue_aliases": ["Unifi Arena", "Axiata Arena", "Putra Indoor Stadium", "Putra Stadium", "Stadium Putra"],
     "note": "Public venue page currently redirects to Songkick's Unifi Arena name for the same arena."
   },

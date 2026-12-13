@@ -108,3 +108,7 @@ Each source supports:
 3. Check `public/sources.json` for each source's method and error.
 4. Promote confirmed events from official pages into `data/manual_events.json` only when live extraction cannot read them.
 5. Add tests when a new extractor or source shape is introduced.
+
+### Source health alerts
+
+Sources with `"min_events": N` in `data/sources.json` are core sources. If one errors or returns fewer than N raw events, `health.json` lists it under `alerts`. The workflow still publishes the feed, then its `health` job fails, so GitHub sends a failed-run email. Add `min_events` to any new source that should always have listings; leave it off sources that are often legitimately empty.

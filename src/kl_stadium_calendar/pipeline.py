@@ -10,7 +10,7 @@ from .discover import discover_source
 from .extract import extract_events
 from .fetch import Fetcher
 from .manual import load_manual_events
-from .models import RawEvent
+from .models import RawEvent, SourceConfig
 from .normalize import MALAYSIA_TZ, normalize_events
 from .publish import write_outputs
 
@@ -87,5 +87,34 @@ def run_pipeline(
             dropped_small=dropped_small,
         )
     )
-    write_outputs(output_dir, events, source_reports, run_at, filtered_small=dropped_small)
+    alerts = source_health_alerts(sources, source_reports)
+    write_outputs(
+        output_dir, events, source_reports, run_at, filtered_small=dropped_small, alerts=alerts
+    )
     return 0 if events or any(report["status"] == "ok" for report in source_reports) else 1
+
+
+def source_health_alerts(
+    sources: list[SourceConfig], source_reports: list[dict[str, object]]
+) -> list[str]:
+    """Sources marked with min_events that errored or came back thinner than expected.
+
+    A source that silently returns nothing (site redesign, moved endpoint) is how the BTS
+    shows were missed; these alerts fail the workflow after publishing.
+    """
+    reports = {report["id"]: report for report in source_reports}
+    alerts: list[str] = []
+    for source in sources:
+        report = reports.get(source.id)
+        if not source.enabled or source.min_events <= 0 or report is None:
+            continue
+        if report["status"] == "error":
+            alerts.append(f"{source.id}: fetch failed ({report.get('error')})")
+            continue
+        count = int(report.get("raw_event_count") or 0)
+        if count < source.min_events:
+            alerts.append(
+                f"{source.id}: {count} raw events, expected at least {source.min_events} "
+                f"({source.url})"
+            )
+    return alerts
