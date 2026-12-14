@@ -638,7 +638,15 @@ def _event_candidates(payload: Any) -> list[dict[str, Any]]:
             candidates.append(payload)
         if "row" in payload:
             candidates.extend(_event_candidates(payload["row"]))
-        for key in ("@graph", "events", "data", "results", "items"):
+        for key in (
+            "@graph",
+            "events",
+            "data",
+            "results",
+            "items",
+            "itemListElement",
+            "item",
+        ):
             if key in payload:
                 candidates.extend(_event_candidates(payload[key]))
     return candidates

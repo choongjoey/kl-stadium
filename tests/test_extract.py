@@ -425,3 +425,25 @@ def test_extracts_live_nation_search_api_and_splits_multi_night_runs():
     westlife = events[2]
     assert westlife.start.isoformat() == "2027-01-13T00:00:00+08:00"
     assert (westlife.end - westlife.start).days == 1
+
+
+def test_extracts_json_ld_events_nested_in_item_list():
+    html = """
+    <script type="application/ld+json">
+    {"@type": "BreadcrumbList", "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://example.test/"}]}
+    </script>
+    <script type="application/ld+json">
+    {"@type": "ItemList", "itemListElement": [
+      {"@type": "ListItem", "position": 1, "item": {
+        "@type": "Event", "name": "Stadium Show", "startDate": "2027-04-09",
+        "url": "https://example.test/e/1",
+        "location": {"@type": "Place", "name": "Bukit Jalil National Stadium"}}}]}
+    </script>
+    """
+
+    events = extract_events(discovered(SourceMethod.JSON_LD, html))
+
+    assert [event.title for event in events] == ["Stadium Show"]
+    assert events[0].venue == "Bukit Jalil National Stadium"
+    assert events[0].url == "https://example.test/e/1"
