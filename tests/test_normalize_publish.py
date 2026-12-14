@@ -414,3 +414,28 @@ def test_dedupe_takes_real_time_over_date_only_placeholder():
     assert events[0].start == datetime(2027, 1, 14, 19, 0, tzinfo=MALAYSIA_TZ)
     assert events[0].end is None
     assert len(events[0].sources) == 2
+
+
+def test_dedupe_matches_dotted_initials():
+    sources = {
+        "t2u": SourceConfig("t2u", "Ticket2U", "https://t2u.test", priority=18),
+        "sk": SourceConfig("sk", "Songkick", "https://sk.test", priority=70),
+    }
+
+    def merged(first, second):
+        raw = [
+            RawEvent(first, "t2u", "Ticket2U", "https://t2u.test", SourceMethod.API_JSON,
+                     start=datetime(2027, 6, 12, 18, 0), venue="TM Stadium Nasional"),
+            RawEvent(second, "sk", "Songkick", "https://sk.test", SourceMethod.JSON_LD,
+                     start=datetime(2027, 6, 12, 19, 0), venue="TM National Stadium"),
+        ]
+        now = datetime(2026, 12, 14, tzinfo=MALAYSIA_TZ)
+        return dedupe_events(normalize_events(raw, sources, now))
+
+    title = "AR RAHMAN THE WONDERMENT TOUR KUALA LUMPUR"
+    for other in ("A.R. Rahman", "A. R. Rahman", "A.R Rahman"):
+        events = merged(title, other)
+        assert len(events) == 1, other
+        assert events[0].start.hour == 18
+        assert len(events[0].sources) == 2
+    assert len(merged(title, "A.R. Ahmad")) == 2

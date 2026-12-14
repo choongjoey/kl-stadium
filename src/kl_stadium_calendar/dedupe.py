@@ -100,10 +100,19 @@ def _tokens(value: str) -> set[str]:
     }
     return {
         canonical
-        for token in re.findall(r"[a-z0-9]+", value.lower())
+        for token in re.findall(r"[a-z0-9]+", _join_initials(value.lower()))
         if (canonical := _canonical_token(token)) not in stopwords
         and not re.fullmatch(r"20\d{2}", canonical)
     }
+
+
+def _join_initials(value: str) -> str:
+    """Collapse dotted initials so 'a.r. rahman' and 'a. r. rahman' match 'ar rahman'."""
+    return re.sub(
+        r"\b[a-z](?:\.\s?[a-z])+\b\.?",
+        lambda match: re.sub(r"[.\s]", "", match.group()),
+        value,
+    )
 
 
 def _canonical_token(token: str) -> str:
