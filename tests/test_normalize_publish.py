@@ -439,3 +439,19 @@ def test_dedupe_matches_dotted_initials():
         assert events[0].start.hour == 18
         assert len(events[0].sources) == 2
     assert len(merged(title, "A.R. Ahmad")) == 2
+
+
+def test_keeps_todays_events_after_start_time_and_drops_yesterdays():
+    sources = {"official": SourceConfig("official", "Official", "https://example.test", priority=10)}
+    now = datetime(2026, 12, 20, 4, 38, tzinfo=MALAYSIA_TZ)
+    date_only = raw("A-Lin Journey World Tour")
+    date_only.start = datetime(2026, 12, 20, 0, 0, tzinfo=MALAYSIA_TZ)
+    yesterday = raw("Yesterday Show")
+    yesterday.start = datetime(2026, 12, 19, 20, 0, tzinfo=MALAYSIA_TZ)
+    festival = raw("Multi Day Festival")
+    festival.start = datetime(2026, 12, 18, 10, 0, tzinfo=MALAYSIA_TZ)
+    festival.end = datetime(2026, 12, 21, 22, 0, tzinfo=MALAYSIA_TZ)
+
+    events = normalize_events([date_only, yesterday, festival], sources, now=now)
+
+    assert sorted(event.title for event in events) == ["A-Lin Journey World Tour", "Multi Day Festival"]

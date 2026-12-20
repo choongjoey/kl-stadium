@@ -73,5 +73,20 @@
       "url": "https://www.hellouniverse.asia/",
       "priority": 8
     }
+  },
+  {
+    "title": "A-Lin Journey World Tour in Kuala Lumpur - Day 2",
+    "start": "2026-12-20T17:00:00+08:00",
+    "venue": "Unifi Arena",
+    "address": "Bukit Jalil, 57000 Kuala Lumpur, Malaysia",
+    "category": "Concert",
+    "url": "https://taomeoticket.com/en/show/a-lin-journey-world-tour-in-kuala-lumpur",
+    "description": "Second Kuala Lumpur show (added after 19 Dec sold out) at Unifi Arena, Bukit Jalil; promoter Star Fortress. Sold via Fantopia/Taomeo, which no live source covers.",
+    "source": {
+      "id": "seed-taomeo-a-lin-2026",
+      "name": "Taomeo Ticket",
+      "url": "https://taomeoticket.com/en/show/a-lin-journey-world-tour-in-kuala-lumpur",
+      "priority": 8
+    }
   }
 ]
