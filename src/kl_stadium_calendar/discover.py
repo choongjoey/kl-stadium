@@ -3,8 +3,11 @@ from __future__ import annotations
 import copy
 import json
 import re
-from urllib.parse import urljoin
+from concurrent.futures import ThreadPoolExecutor
+from html import unescape
+from urllib.parse import urldefrag, urljoin
 
+import requests
 from bs4 import BeautifulSoup
 
 from .fetch import Fetcher
@@ -18,6 +21,64 @@ METHOD_ORDER = (
     SourceMethod.JSON_LD,
     SourceMethod.HTML,
 )
+
+
+FOLLOW_WORKERS = 4
+
+
+def discover_pages(source: SourceConfig, fetcher: Fetcher) -> list[DiscoveredSource]:
+    """Resolve a source to the page(s) to extract from.
+
+    Most sources are a single page. Sources with follow_links treat their URL as an index
+    (sitemap or HTML listing) and read every linked page matching that regex.
+    """
+    if source.follow_links is None:
+        return [discover_source(source, fetcher)]
+
+    index = fetcher.get(source.url)
+    links = _matching_links(index, source.follow_links)
+    if not links:
+        raise ValueError(f"{source.id}: no links matching {source.follow_links!r} in {source.url}")
+    if len(links) > source.max_pages:
+        # Fail loudly: silently reading a subset is how shows go missing.
+        raise ValueError(
+            f"{source.id}: {len(links)} matching links exceed max_pages={source.max_pages}"
+        )
+
+    def read(url: str) -> FetchResult | None:
+        try:
+            return fetcher.get(url)
+        except requests.RequestException:
+            return None
+
+    with ThreadPoolExecutor(max_workers=FOLLOW_WORKERS) as pool:
+        fetched = [page for page in pool.map(read, links) if page is not None]
+    if len(fetched) * 2 < len(links):
+        raise ValueError(f"{source.id}: only {len(fetched)} of {len(links)} linked pages loaded")
+
+    reason = f"followed {len(fetched)} of {len(links)} links from {source.url}"
+    pages: list[DiscoveredSource] = []
+    for page in fetched:
+        if _allowed(source, SourceMethod.JSON_LD) and _has_json_ld(page):
+            method = SourceMethod.JSON_LD
+        elif _allowed(source, SourceMethod.HTML):
+            method = SourceMethod.HTML
+        else:
+            continue
+        pages.append(DiscoveredSource(source, method, page.final_url, reason, page))
+    if not pages:
+        raise ValueError(f"{source.id}: no linked page has a supported source method")
+    return pages
+
+
+def _matching_links(index: FetchResult, pattern: str) -> list[str]:
+    if re.search(r"<(urlset|sitemapindex)\b", index.text[:2000]):
+        candidates = [unescape(loc) for loc in re.findall(r"<loc>\s*(.*?)\s*</loc>", index.text)]
+    else:
+        soup = BeautifulSoup(index.text, "html.parser")
+        candidates = [tag["href"] for tag in soup.find_all("a", href=True)]
+    urls = (urldefrag(urljoin(index.final_url, link))[0] for link in candidates)
+    return list(dict.fromkeys(url for url in urls if re.search(pattern, url)))
 
 
 def discover_source(source: SourceConfig, fetcher: Fetcher) -> DiscoveredSource:

@@ -28,6 +28,8 @@ class SourceConfig:
     note: str | None = None
     request_json: dict[str, Any] | None = None
     request_pages: int = 1
+    follow_links: str | None = None
+    max_pages: int = 80
     min_events: int = 0
 
 

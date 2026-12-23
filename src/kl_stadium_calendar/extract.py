@@ -287,21 +287,31 @@ def _extract_starplanet_show_page(discovered: DiscoveredSource) -> list[RawEvent
     lines = _text_lines(soup)
     title = _strip_starplanet_date_prefix(_first_heading(soup) or "")
     date_pattern = r"\d{1,2}\s+\w+\s+\d{4},.*\d{1,2}:\d{2}\s*(am|pm)"
-    date_index, date_value = _first_line_match(lines, date_pattern)
-    if not title or date_index is None or not date_value:
+    date_index, _ = _first_line_match(lines, date_pattern)
+    if not title or date_index is None:
         return []
 
-    venue = _next_venue_like_line(lines, date_index + 1)
+    # Multi-night runs list one date per line, directly above the venue.
+    dates: list[str] = []
+    for line in lines[date_index:]:
+        if not re.search(date_pattern, line, re.IGNORECASE):
+            break
+        dates.append(line)
+
+    venue = _next_venue_like_line(lines, date_index + len(dates))
     if not venue:
         return []
 
-    event = _base_event(discovered, title)
-    event.start = _parse_first_date(date_value.replace(",", ""))
-    event.venue = venue
-    event.url = discovered.url
-    event.category = "Concert"
-    event.description = f"{title} at {venue}"
-    return [event]
+    events: list[RawEvent] = []
+    for date_value in dates:
+        event = _base_event(discovered, title)
+        event.start = _parse_first_date(date_value.replace(",", ""))
+        event.venue = venue
+        event.url = discovered.url
+        event.category = "Concert"
+        event.description = f"{title} at {venue}"
+        events.append(event)
+    return events
 
 
 def _extract_hello_universe_home(discovered: DiscoveredSource) -> list[RawEvent]:
@@ -596,7 +606,7 @@ def _previous_venue_line(lines: list[str], date_index: int) -> str | None:
 
 
 def _strip_starplanet_date_prefix(value: str) -> str:
-    return _clean(re.sub(r"^\d{1,2}\s+\w+:\s*", "", value))
+    return _clean(re.sub(r"^\d{1,2}(?:\s*[&,-]\s*\d{1,2})*\s+\w+:\s*", "", value))
 
 
 def _join_artist_tour(artist: str, tour: str) -> str:

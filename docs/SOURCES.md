@@ -28,6 +28,16 @@ Status: enabled.
 
 `data/manual_events.json` contains confirmed events that live sources do not expose in a reliable machine-readable format yet. Keep each entry source-backed and small. Prefer official promoter, ticketing, venue, or sports-body pages.
 
+### Fantopia, Star Planet and Taomeo
+
+Status: enabled. All three use `follow_links`: the pipeline reads an index page, then each linked show page.
+
+- `fantopia-malaysia`: primary ticket seller. The sitemap lists every Malaysia show and each page has Event JSON-LD. A page carries one date only, so extra nights can be missing (A-Lin's second night, December 2026). Its 23:59 end times are placeholders and are dropped.
+- `starplanet-shows`: official promoter. Follows show pages linked from the homepage and replaces adding one source per show.
+- `taomeo-malaysia`: a ticket-buying service, not an official seller, so its priority is low. It lists every night of a run, which covers Fantopia's gap. Only show URLs containing `kuala-lumpur` or `malaysia` are followed.
+
+A source errors if its index has no matching links, has more than `max_pages`, or if fewer than half of the linked pages load.
+
 ### KL Events Calendar
 
 Status: enabled.

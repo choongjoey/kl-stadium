@@ -6,7 +6,7 @@ from traceback import format_exception_only
 
 from .config import load_blocklist, load_small_event_filter, load_sources
 from .dedupe import dedupe_events
-from .discover import discover_source
+from .discover import discover_pages
 from .extract import extract_events
 from .fetch import Fetcher
 from .manual import load_manual_events
@@ -49,8 +49,8 @@ def run_pipeline(
             )
             continue
         try:
-            discovered = discover_source(source, fetcher)
-            extracted = extract_events(discovered)
+            pages = discover_pages(source, fetcher)
+            extracted = [event for page in pages for event in extract_events(page)]
             raw_events.extend(extracted)
             source_reports.append(
                 {
@@ -58,9 +58,9 @@ def run_pipeline(
                     "name": source.name,
                     "status": "ok",
                     "url": source.url,
-                    "final_url": discovered.url,
-                    "method": discovered.method.value,
-                    "reason": discovered.reason,
+                    "final_url": source.url if source.follow_links else pages[0].url,
+                    "method": pages[0].method.value,
+                    "reason": pages[0].reason,
                     "raw_event_count": len(extracted),
                 }
             )

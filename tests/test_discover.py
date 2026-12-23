@@ -1,4 +1,7 @@
-from kl_stadium_calendar.discover import discover_source
+import pytest
+import requests
+
+from kl_stadium_calendar.discover import discover_pages, discover_source
 from kl_stadium_calendar.models import FetchResult, SourceConfig, SourceMethod
 
 
@@ -98,3 +101,82 @@ def test_discovers_paginated_post_json_source():
     assert discovered.method == SourceMethod.API_JSON
     assert "First" in discovered.fetched.text
     assert "Second" in discovered.fetched.text
+
+
+EVENT_PAGE = '<script type="application/ld+json">{"@type":"Event","name":"Show"}</script>'
+
+
+class FlakyFetcher(FakeFetcher):
+    def get(self, url):
+        if url not in self.responses:
+            raise requests.ConnectionError(url)
+        return self.responses[url]
+
+
+def sitemap(*urls):
+    locs = "".join(f"<url><loc>{url}</loc></url>" for url in urls)
+    return result("https://example.test/sitemap.xml", f"<?xml version='1.0'?><urlset>{locs}</urlset>", "text/xml")
+
+
+def following(url="https://example.test/sitemap.xml", **kwargs):
+    return SourceConfig("example", "Example", url, follow_links="/show/", **kwargs)
+
+
+def test_follows_matching_sitemap_links_once():
+    one, two = "https://example.test/show/a?x=1&y=2", "https://example.test/show/b"
+    fetcher = FlakyFetcher(
+        {
+            "https://example.test/sitemap.xml": sitemap(
+                one.replace("&", "&amp;"), two, two, "https://example.test/about"
+            ),
+            one: result(one, EVENT_PAGE),
+            two: result(two, EVENT_PAGE),
+        }
+    )
+
+    pages = discover_pages(following(), fetcher)
+
+    assert [page.url for page in pages] == [one, two]
+    assert {page.method for page in pages} == {SourceMethod.JSON_LD}
+
+
+def test_follows_relative_links_from_html_index():
+    fetcher = FlakyFetcher(
+        {
+            "https://example.test/": result(
+                "https://example.test/", '<a href="/show/a#faq">A</a><a href="/news">News</a>'
+            ),
+            "https://example.test/show/a": result("https://example.test/show/a", "<h1>A</h1>"),
+        }
+    )
+
+    pages = discover_pages(following("https://example.test/"), fetcher)
+
+    assert [(page.url, page.method) for page in pages] == [
+        ("https://example.test/show/a", SourceMethod.HTML)
+    ]
+
+
+def test_follow_links_tolerates_one_dead_page_but_not_most():
+    urls = [f"https://example.test/show/{name}" for name in "abc"]
+    responses = {"https://example.test/sitemap.xml": sitemap(*urls)}
+    responses |= {url: result(url, EVENT_PAGE) for url in urls[:2]}
+
+    assert len(discover_pages(following(), FlakyFetcher(responses))) == 2
+
+    del responses[urls[1]]
+    with pytest.raises(ValueError, match="only 1 of 3"):
+        discover_pages(following(), FlakyFetcher(responses))
+
+
+def test_follow_links_fails_loudly_when_index_is_empty_or_too_large():
+    urls = [f"https://example.test/show/{name}" for name in "abc"]
+    with pytest.raises(ValueError, match="no links"):
+        discover_pages(
+            following(), FlakyFetcher({"https://example.test/sitemap.xml": sitemap()})
+        )
+    with pytest.raises(ValueError, match="max_pages=2"):
+        discover_pages(
+            following(max_pages=2),
+            FlakyFetcher({"https://example.test/sitemap.xml": sitemap(*urls)}),
+        )

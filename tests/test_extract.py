@@ -299,6 +299,25 @@ def test_extracts_starplanet_show_page():
     assert events[0].venue == "TM National Stadium Bukit Jalil, KL"
 
 
+def test_extracts_every_night_of_starplanet_run():
+    html = """
+    <html><body>
+      <h1>28 &amp; 29 Nov: Alan Tam World Tour in Malaysia</h1>
+      <p>28 Nov 2026, Sat 8:00 pm</p>
+      <p>29 Nov 2026, Sun 8:00 pm</p>
+      <p>UNIFI Arena</p>
+    </body></html>
+    """
+
+    events = extract_events(
+        discovered(SourceMethod.HTML, html, url="https://starplanet.com.my/show/alantamkl2026/")
+    )
+
+    assert [event.start.day for event in events] == [28, 29]
+    assert {event.title for event in events} == {"Alan Tam World Tour in Malaysia"}
+    assert {event.venue for event in events} == {"UNIFI Arena"}
+
+
 def test_extracts_hello_universe_upcoming_events():
     html = """
     <html><body>

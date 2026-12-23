@@ -103,6 +103,36 @@
     "allowed_methods": ["html"]
   },
   {
+    "id": "fantopia-malaysia",
+    "name": "Fantopia Malaysia",
+    "url": "https://www.fantopia.io/sitemap.xml",
+    "priority": 14,
+    "min_events": 1,
+    "allowed_methods": ["json_ld"],
+    "follow_links": "/shows/malaysia/",
+    "note": "Primary ticket seller. Sitemap lists every Malaysia show page, each with Event JSON-LD. A page carries only one date, so extra nights may be missing."
+  },
+  {
+    "id": "starplanet-shows",
+    "name": "Star Planet",
+    "url": "https://starplanet.com.my/",
+    "priority": 10,
+    "min_events": 1,
+    "allowed_methods": ["html"],
+    "follow_links": "starplanet\\.com\\.my/show/[^/]+/?$",
+    "note": "Official promoter. Follows the show pages linked from the homepage."
+  },
+  {
+    "id": "taomeo-malaysia",
+    "name": "Taomeo Ticket",
+    "url": "https://taomeoticket.com/sitemap-shows.xml",
+    "priority": 75,
+    "min_events": 1,
+    "allowed_methods": ["json_ld"],
+    "follow_links": "/en/show/.*(kuala-lumpur|malaysia)",
+    "note": "Ticket-buying service, not an official seller; low priority. Lists every night of a run in Event JSON-LD. Shows without Kuala Lumpur or Malaysia in the URL are not followed."
+  },
+  {
     "id": "starplanet-gem-2026",
     "enabled": false,
     "name": "Star Planet G.E.M. 2026",

@@ -33,9 +33,9 @@ def normalize_events(
             continue
         start = _localize(raw.start)
         end = _localize(raw.end) if raw.end else None
-        if end is not None and end <= start:
+        if end is not None and (end <= start or _is_placeholder_end(start, end)):
             end = None
-        if start < cutoff:
+        if _has_passed(start, end, cutoff):
             continue
         source = sources[raw.source_id]
         venue = _resolve_venue(raw.venue, source.venue_aliases)
@@ -70,6 +70,22 @@ def normalize_events(
             )
         )
     return normalized
+
+
+def _is_placeholder_end(start: datetime, end: datetime) -> bool:
+    """Same-day 23:59 end, which ticketing sites (e.g. Fantopia) use for 'no end time given'."""
+    return end.date() == start.date() and (end.hour, end.minute) == (23, 59)
+
+
+def _has_passed(start: datetime, end: datetime | None, cutoff: datetime) -> bool:
+    """Keep events on the run's own day and multi-day events still running.
+
+    The daily run happens in the early morning, so comparing start to the run time
+    dropped date-only (midnight) listings on the morning of the event.
+    """
+    if start.date() >= cutoff.date():
+        return False
+    return end is None or end < cutoff
 
 
 def _clean_title(title: str) -> str:
