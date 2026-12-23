@@ -100,10 +100,15 @@ def _tokens(value: str) -> set[str]:
     }
     return {
         canonical
-        for token in re.findall(r"[a-z0-9]+", _join_initials(value.lower()))
+        for token in re.findall(r"[a-z0-9]+", _join_initials(_drop_qualifier(value.lower())))
         if (canonical := _canonical_token(token)) not in stopwords
         and not re.fullmatch(r"20\d{2}", canonical)
     }
+
+
+def _drop_qualifier(value: str) -> str:
+    """Drop a trailing '(...)' such as Songkick's country tag in 'BIGBANG (Korea)'."""
+    return re.sub(r"(?<=\S)\s+\([^()]*\)\s*$", "", value)
 
 
 def _join_initials(value: str) -> str:

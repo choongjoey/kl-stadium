@@ -455,3 +455,25 @@ def test_keeps_todays_events_after_start_time_and_drops_yesterdays():
     events = normalize_events([date_only, yesterday, festival], sources, now=now)
 
     assert sorted(event.title for event in events) == ["A-Lin Journey World Tour", "Multi Day Festival"]
+
+
+def test_drops_placeholder_end_of_day():
+    sources = {"official": SourceConfig("official", "Official", "https://example.test", priority=10)}
+    now = datetime(2026, 12, 22, 4, 0, tzinfo=MALAYSIA_TZ)
+    event = raw("Songs That Keep Us Together")
+    event.start = datetime(2027, 2, 27, 20, 0, tzinfo=MALAYSIA_TZ)
+    event.end = datetime(2027, 2, 27, 23, 59, 59, tzinfo=MALAYSIA_TZ)
+
+    assert normalize_events([event], sources, now=now)[0].end is None
+
+
+def test_dedupe_ignores_trailing_country_tag():
+    sources = {"official": SourceConfig("official", "Official", "https://example.test", priority=10)}
+    now = datetime(2026, 12, 22, 4, 0, tzinfo=MALAYSIA_TZ)
+    events = []
+    for title in ("BIGBANG (Korea)", "BIGBANG 2026-2027 WORLD TOUR < XX : COSMOS > IN KUALA LUMPUR"):
+        event = raw(title)
+        event.start = datetime(2027, 1, 9, 20, 0, tzinfo=MALAYSIA_TZ)
+        events.append(event)
+
+    assert len(dedupe_events(normalize_events(events, sources, now=now))) == 1
